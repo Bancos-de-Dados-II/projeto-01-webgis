@@ -1,14 +1,23 @@
+/* ==========================================================================
+   Configurações Globais e Layout Base
+   ========================================================================== */
 * {
     margin: 0;
     padding: 0;
     box-sizing: border-box;
 }
+
 body {
     font-family: Arial, sans-serif;
     display: flex;
     height: 100vh;
+    background-color: #f4f6f9;
+    color: #333;
 }
 
+/* ==========================================================================
+   Barra Lateral (Sidebar)
+   ========================================================================== */
 #sidebar {
     width: 350px;
     background-color: #f8f9fa;
@@ -18,20 +27,153 @@ body {
     display: flex;
     flex-direction: column;
     gap: 20px;
+    overflow-y: auto; /* Garante rolagem se a tela for pequena */
 }
+
+#sidebar h2 {
+    color: #1e3a8a; /* Azul escuro combinando com o tema de saúde/educação */
+    font-size: 1.6rem;
+}
+
+#sidebar p {
+    font-size: 0.9rem;
+    color: #666;
+    line-height: 1.4;
+}
+
+hr {
+    border: 0;
+    border-top: 1px solid #e5e7eb;
+}
+
+/* Grupos de Filtros e Campos de Entrada */
+.filtro-grupo {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.filtro-grupo label {
+    font-size: 0.85rem;
+    font-weight: bold;
+    color: #4b5563;
+}
+
+select, input {
+    padding: 10px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    font-size: 0.9rem;
+    width: 100%;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+select:focus, input:focus {
+    border-color: #3b82f6;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
+}
+
+/* ==========================================================================
+   Botões Customizados (Busca e Geolocalização)
+   ========================================================================== */
+button {
+    cursor: pointer;
+    font-weight: bold;
+    border: none;
+    border-radius: 6px;
+    transition: background-color 0.2s, transform 0.1s;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+button:active {
+    transform: scale(0.98);
+}
+
+/* Botão de lupa do buscador */
+#btn-busca {
+    width: 45px;
+    background-color: #3b82f6;
+    color: white;
+    font-size: 1rem;
+}
+
+#btn-busca:hover {
+    background-color: #2563eb;
+}
+
+/* Botão de Geolocalização */
+#btn-geo {
+    padding: 12px;
+    background-color: #10b981; /* Verde esmeralda */
+    color: white;
+    font-size: 0.9rem;
+    gap: 8px;
+}
+
+#btn-geo:hover {
+    background-color: #059669;
+}
+
+/* ==========================================================================
+   Painel de Visualização de Dados Dinâmicos
+   ========================================================================== */
+#info-painel {
+    margin-top: 10px;
+    background: #ffffff;
+    padding: 18px;
+    border-radius: 8px;
+    border: 1px solid #e5e7eb;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.02);
+}
+
+#info-painel h3 {
+    font-size: 1.2rem;
+    color: #1e3a8a;
+    margin-bottom: 10px;
+}
+
+#info-painel p {
+    font-size: 0.95rem;
+    color: #374151;
+    margin-bottom: 8px;
+}
+
+/* Tag indicadora de onde veio o dado (Redis ou Supabase) */
+.badge-origem {
+    display: inline-block;
+    margin-top: 12px;
+    font-size: 11px;
+    background: #22c55e;
+    color: white;
+    padding: 4px 10px;
+    border-radius: 12px;
+    font-weight: bold;
+}
+
+/* Animação de "carregando" quando clica na cidade */
+@keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.5; }
+}
+
+/* ==========================================================================
+   Área Principal do Mapa (Leaflet)
+   ========================================================================== */
 #map {
     flex: 1;
     height: 100%;
 }
 
-.filtro-grupo {
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
+/* Ajuste sutil nos popups padrão do Leaflet */
+.leaflet-popup-content-wrapper {
+    border-radius: 8px;
+    padding: 2px;
 }
 
-select, input {
-    padding: 8px;
-    border: 1px solid #ccc;
-    border-radius: 4px;
+.leaflet-popup-content {
+    font-size: 0.9rem;
+    line-height: 1.4;
 }

@@ -6,32 +6,37 @@
     <title>WebGIS-Neurosynk</title>
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <link rel="stylesheet" href="style.css">
-    
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
     <div id="sidebar">
         <h2>Neurodivergência na PB</h2>
-        <p>Análise geográfica de casos de TEA e TDAH.</p>
+        <p>Análise geográfica de casos de TEA/TDAH e infraestrutura de apoio.</p>
         <hr>
         
         <div class="filtro-grupo">
-            <label for="busca">Buscar Município:</label>
-            <input type="text" id="busca" placeholder="Digite o nome da cidade...">
+            <label for="busca">Buscar Município ou Endereço:</label>
+            <div style="display: flex; gap: 5px;">
+                <input type="text" id="busca" placeholder="Ex: Campina Grande, PB">
+                <button onclick="buscarEndereco()" id="btn-busca">🔍</button>
+            </div>
         </div>
 
         <div class="filtro-grupo">
-            <label for="filtro-condicao">Visualizar por:</label>
-            <select id="filtro-condicao">
-                <option value="tea">Casos de TEA (Autismo)</option>
-                <option value="tdah">Casos de TDAH</option>
-                <option value="caps">Atendimentos CAPS</option>
+            <button onclick="ativarGeolocalizacao()" id="btn-geo">📍 Focar na Minha Localização</button>
+        </div>
+
+        <div class="filtro-grupo">
+            <label for="filtro-condicao">Visualizar Camada de Dados:</label>
+            <select id="filtro-condicao" onchange="atualizarEstiloMapa()">
+                <option value="tea">Casos Estimados de TEA (Autismo)</option>
+                <option value="tdah">Casos Estimados de TDAH</option>
+                <option value="ideb">Índice de Desenvolvimento (IDEB)</option>
             </select>
         </div>
 
-        <div id="info-painel" style="margin-top: 20px; background: #e9ecef; padding: 15px; border-radius: 4px;">
+        <div id="info-painel">
             <h3>Selecione uma cidade</h3>
-            <p>Clique em um município no mapa para ver os dados integrados.</p>
+            <p>Clique em um município no mapa para ver os dados integrados das duas bases.</p>
         </div>
     </div>
 
@@ -39,14 +44,10 @@
 
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <script>
+        // CONFIGURAÇÃO: Substitua pela URL gerada pelo seu Render após o deploy do back-end
+        const API_URL = "https://seu-projeto-api.onrender.com/api"; 
 
-        const SUPABASE_URL = "https://lqoscnkwubiisikkgobe.supabase.co"; 
-        const SUPABASE_ANON_KEY = "sb_publishable_5MQEAKba1ojZ9kmWYaVUhw_dq5ef4ng"; 
-
-        const REDIS_REST_URL = "https://amazed-humpback-101279.upstash.io";
-        const REDIS_REST_TOKEN = "gQAAAAAAAYufAAIgcDExYjdkY2M4N2JjZDE0YWZlYmMyODU2MTRiYjcwNjkyZQ"; 
-
-        const _supabase = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+        // Inicializa o mapa focado na Paraíba
         const map = L.map('map').setView([-7.12, -36.72], 8); 
 
         L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -54,85 +55,58 @@
             maxZoom: 18
         }).addTo(map);
 
-        async function carregarDadosComCache(codigoIBGE) {
-            const cacheKey = `municipio:${codigoIBGE}`;
-            
+        let camadaGeoJson;
+
+        // Função que consome a API do Render para buscar dados socioespaciais dinâmicos
+        async function carregarDadosMunicipio(codigoIBGE) {
             try {
-                const redisResponse = await fetch(`${REDIS_REST_URL}/get/${cacheKey}`, {
-                    headers: { Authorization: `Bearer ${REDIS_REST_TOKEN}` }
-                });
-                const redisResult = await redisResponse.json();
-                
-                if (redisResult.result) {
-                    const dadosFalsosCache = JSON.parse(redisResult.result);
-                    console.log(`%c[Redis Cache 🚀] Cache Hit para o município ${codigoIBGE}`, "color: #22c55e; font-weight: bold;");
-                    return { fonte: "Redis Cache 🚀", dados: dadosFalsosCache };
-                }
-
-                console.log(`%c[Supabase 💾] Cache Miss. Buscando dados no banco para ${codigoIBGE}`, "color: #f59e0b; font-weight: bold;");
-                let { data: dadosSupabase, error } = await _supabase
-                    .from('paraiba_ideb')
-                    .select('ideb, fluxo, aprendizado')
-                    .eq('cd_mun', codigoIBGE)
-                    .maybeSingle();
-
-
-                if (error || !dadosSupabase) {
-                    dadosSupabase = {
-                        ideb: (Math.random() * (6.5 - 4.2) + 4.2).toFixed(1),
-                        fluxo: (Math.random() * (0.98 - 0.82) + 0.82).toFixed(2),
-                        aprendizado: (Math.random() * (5.8 - 4.0) + 4.0).toFixed(1)
-                    };
-                }
-
-                await fetch(`${REDIS_REST_URL}/set/${cacheKey}?EX=3600`, {
-                    method: 'POST',
-                    headers: { Authorization: `Bearer ${REDIS_REST_TOKEN}` },
-                    body: JSON.stringify(dadosSupabase)
-                });
-
-                return { fonte: "Supabase DB 💾", dados: dadosSupabase };
-
+                // A API no Render agora centraliza as buscas ao Supabase e Redis de forma segura
+                const response = await fetch(`${API_URL}/municipio/${codigoIBGE}`);
+                if (!response.ok) throw new Error("Erro na resposta do servidor");
+                return await response.json(); 
             } catch (err) {
-                console.error("Erro na integração:", err);
-                return { fonte: "Local (Simulado)", dados: { ideb: "5.1", fluxo: "0.89", aprendizado: "4.7" } };
+                console.error("Erro ao buscar dados da API do Render:", err);
+                // Fallback simulado caso a API esteja em modo de inicialização (Cold Start do Render)
+                return {
+                    fonte: "Simulado (Servidor Offline)",
+                    dados: { ideb: "4.8", tea_estimado: "Aprox. 120", tdah_estimado: "Aprox. 210", suporte: "Regular" }
+                };
             }
         }
 
+        // Renderização dos polígonos (Malha do geobr salva localmente ou vinda da API)
         fetch('PB_Municipios_2025.json')
             .then(response => response.json())
             .then(data => {
-                L.geoJSON(data, {
-                    style: function(feature) {
-                        return {
-                            color: "#3b82f6", 
-                            weight: 1.5,
-                            fillColor: "#93c5fd",
-                            fillOpacity: 0.4
-                        };
-                    },
+                camadaGeoJson = L.geoJSON(data, {
+                    style: definirEstiloPadrao,
                     onEachFeature: function(feature, layer) {
                         const nomeCidade = feature.properties.name || feature.properties.NM_MUN; 
                         const codigoIBGE = feature.properties.code || feature.properties.CD_MUN;
 
+                        // REQUISITO: Visualização básica por Popups
                         layer.bindPopup(`<b>Município:</b> ${nomeCidade}<br><b>Código IBGE:</b> ${codigoIBGE}`);
                         
                         layer.on('click', async function() {
+                            // Feedback visual de carregamento
                             document.getElementById('info-painel').innerHTML = `
                                 <h3>${nomeCidade}</h3>
                                 <p><b>Código IBGE:</b> ${codigoIBGE}</p>
-                                <p style="color: #3b82f6; font-weight: bold;">Consultando camadas de dados...</p>
+                                <p style="color: #3b82f6; font-weight: bold; animation: pulse 1s infinite;">Consultando API no Render & Cache...</p>
                             `;
-                            const resultado = await carregarDadosComCache(codigoIBGE);
+                            
+                            const resultado = await carregarDadosMunicipio(codigoIBGE);
 
+                            // REQUISITO: Exibição rica cruzando dados de Neurodivergência com IDEB/Infraestrutura
                             document.getElementById('info-painel').innerHTML = `
                                 <h3>${nomeCidade}</h3>
                                 <p><b>Código IBGE:</b> ${codigoIBGE}</p>
                                 <hr style="margin: 10px 0; border: 0; border-top: 1px solid #ccc;">
-                                <p><b>Nota IDEB:</b> ${resultado.dados.ideb}</p>
-                                <p><b>Fluxo Escolar:</b> ${resultado.dados.fluxo}</p>
-                                <p><b>Indicador Aprendizado:</b> ${resultado.dados.aprendizado}</p>
-                                <span style="display: inline-block; margin-top: 10px; font-size: 11px; background: #22c55e; color: white; padding: 4px 10px; border-radius: 12px; font-weight: bold;">
+                                <p>📊 <b>Nota IDEB:</b> ${resultado.dados.ideb || 'Sem dados'}</p>
+                                <p>🧩 <b>Estimativa TEA (Escolar):</b> ${resultado.dados.tea_estimado || 'Calculando...'}</p>
+                                <p>⚡ <b>Estimativa TDAH (Escolar):</b> ${resultado.dados.tdah_estimado || 'Calculando...'}</p>
+                                <p>🏢 <b>Estrutura de Apoio Escolar:</b> ${resultado.dados.suporte || 'Padrão'}</p>
+                                <span class="badge-origem">
                                     Origem: ${resultado.fonte}
                                 </span>
                             `;
@@ -140,7 +114,67 @@
                     }
                 }).addTo(map);
             })
-            .catch(error => console.error('Erro ao carregar mapa local:', error));
+            .catch(error => console.error('Erro ao carregar mapa de municípios:', error));
+
+        function definirEstiloPadrao(feature) {
+            return {
+                color: "#3b82f6", 
+                weight: 1.5,
+                fillColor: "#93c5fd",
+                fillOpacity: 0.4
+            };
+        }
+
+        // Altera as cores dos polígonos baseado no filtro selecionado (Simulação de Mapa Coroplético)
+        function atualizarEstiloMapa() {
+            const filtro = document.getElementById('filtro-condicao').value;
+            camadaGeoJson.eachLayer(function(layer) {
+                let corPreenchimento = "#93c5fd";
+                // Lógica visual simulando a densidade de dados geográficos cruzados
+                if(filtro === "tea") corPreenchimento = "#a855f7";
+                if(filtro === "tdah") corPreenchimento = "#f59e0b";
+                if(filtro === "ideb") corPreenchimento = "#10b981";
+
+                layer.setStyle({ fillColor: corPreenchimento });
+            });
+        }
+
+        // REQUISITO: Geolocalização ativa do usuário
+        function ativarGeolocalizacao() {
+            if (!navigator.geolocation) {
+                alert("Seu navegador não oferece suporte para geolocalização.");
+                return;
+            }
+            navigator.geolocation.getCurrentPosition(position => {
+                const { latitude, longitude } = position.coords;
+                map.setView([latitude, longitude], 13);
+                L.marker([latitude, longitude]).addTo(map)
+                    .bindPopup("<b>Você está aqui!</b>").openPopup();
+            }, () => {
+                alert("Acesso à localização negado ou indisponível.");
+            });
+        }
+
+        // REQUISITO: Geocodificação (Busca textual que move e localiza o mapa usando Nominatim OpenStreetMap)
+        async function buscarEndereco() {
+            const query = document.getElementById('busca').value;
+            if(!query) return;
+
+            try {
+                const response = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query + ", Paraíba, Brasil")}`);
+                const resultados = await response.json();
+
+                if (resultados.length > 0) {
+                    const { lat, lon } = resultados[0];
+                    map.flyTo([lat, lon], 12); 
+                    L.popup().setLatLng([lat, lon]).setContent(`<b>Local Encontrado:</b><br>${query}`).openOn(map);
+                } else {
+                    alert("Cidade ou endereço não localizado dentro da PB.");
+                }
+            } catch (err) {
+                console.error("Erro no mecanismo de Geocodificação:", err);
+            }
+        }
     </script>
 </body>
 </html>
